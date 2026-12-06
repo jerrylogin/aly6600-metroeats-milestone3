@@ -1,0 +1,19 @@
+snapshots:
+  - name: customers_snapshot
+    relation: source('raw', 'customers')
+    description: >
+      SCD Type 2 history for MetroEats customers. Built from source (not staging)
+      so cleaning-rule changes do not invent false versions. Tracks city, state,
+      zip, and loyalty_tier for regional/segment history, plus email/phone for
+      contact corrections. Strategy is check because the extract has no reliable
+      updated_at timestamp.
+    config:
+      unique_key: customer_id
+      strategy: check
+      check_cols:
+        - city
+        - state
+        - zip
+        - loyalty_tier
+        - email
+        - phone

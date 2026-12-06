@@ -1,0 +1,37 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: main_raw
+    description: >
+      Raw MetroEats extract loaded as dbt seeds. Stand-in for an EL load into
+      the warehouse. Seed names match business entities, not the fp_ file prefix.
+    tables:
+      - name: customers
+        description: "One row per customer (current attributes)."
+        columns:
+          - name: customer_id
+            description: "Natural key for customers; unique_key for customers_snapshot."
+            data_tests:
+              - unique:
+                  config:
+                    meta:
+                      why: >
+                        Snapshot SCD2 matches history rows on customer_id. Duplicates
+                        would attach city/loyalty changes to the wrong customer.
+                      breaks_if_failed: "customers_snapshot versions collide across people."
+              - not_null:
+                  config:
+                    meta:
+                      why: "Snapshot check strategy requires a non-null unique_key."
+                      breaks_if_failed: "dbt snapshot cannot version null-keyed customers."
+      - name: drivers
+        description: "One row per delivery driver (current status snapshot)."
+      - name: restaurants
+        description: "One row per restaurant on the marketplace."
+      - name: menu_items
+        description: "One row per menu item; restaurant_id is the catalog assignment."
+      - name: orders
+        description: >
+          Denormalized order-line extract. Grain is one row per line item;
+          tip repeats at order grain (Milestone 1 Observation 2).

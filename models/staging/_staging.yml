@@ -1,0 +1,91 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: "Cleaned customer master; geographic/loyalty history tracked via snapshot."
+    columns:
+      - name: customer_id
+        description: "Natural key from source customers."
+        data_tests:
+          - unique:
+              config:
+                meta:
+                  why: "One current customer row must exist per person in staging."
+                  breaks_if_failed: "dim_customer and snapshot matching fan out."
+          - not_null:
+              config:
+                meta:
+                  why: "Facts join customers on customer_id / customer_key."
+                  breaks_if_failed: "Orphaned order lines cannot resolve a customer dimension."
+      - name: city
+        description: "Current city; SCD Type 2 attribute in customers_snapshot."
+        data_tests:
+          - not_null:
+              config:
+                meta:
+                  why: "City drives regional revenue; blank cities break geography reports."
+                  breaks_if_failed: "Regional dashboards undercount or drop customers."
+      - name: loyalty_tier
+        description: "Bronze / Silver / Gold after title-case standardization."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Bronze', 'Silver', 'Gold']
+              config:
+                meta:
+                  why: "Loyalty analytics assume a closed tier list from profiling."
+                  breaks_if_failed: "Segment filters silently drop unexpected tiers."
+
+  - name: stg_drivers
+    description: "Cleaned driver master with current Active/Inactive status."
+    columns:
+      - name: driver_id
+        data_tests:
+          - unique
+          - not_null
+      - name: driver_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Active', 'Inactive']
+
+  - name: stg_restaurants
+    description: "Cleaned restaurant master used for order-side attribution."
+    columns:
+      - name: restaurant_id
+        data_tests:
+          - unique
+          - not_null
+
+  - name: stg_menu_items
+    description: "Cleaned menu catalog; catalog_restaurant_id may disagree with order restaurant."
+    columns:
+      - name: item_id
+        data_tests:
+          - unique
+          - not_null
+
+  - name: stg_orders
+    description: "Cleaned denormalized order lines with standardized status and payment."
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null:
+              config:
+                meta:
+                  why: "Order id is the degenerate dimension tying lines to fct_orders."
+                  breaks_if_failed: "Tip rollup and line facts cannot share a business key."
+      - name: order_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Delivered', 'Cancelled']
+              config:
+                meta:
+                  why: >
+                    After case-folding, profiling shows only Delivered/Cancelled.
+                    Unexpected statuses would skew cancellation rates (M2 Q3).
+                  breaks_if_failed: "Delivered filters and cancellation metrics misclassify orders."
+      - name: quantity
+        data_tests:
+          - not_null
